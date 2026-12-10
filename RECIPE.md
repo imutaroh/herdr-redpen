@@ -56,7 +56,7 @@ Unsent comments are a draft per conversation, kept in `shared("redpen.drafts")` 
 
 While open, the transcript is read again every 4 seconds. With no comments and the latest reply selected, the view follows a new reply; otherwise it stays and shows the banner.
 
-Agent status: `working` shows the banner. While Claude waits on a permission prompt or a question, `hc send` refuses to type without `--force` (the mod treats exit code 9 as this case), so an error appears and the comments stay.
+Agent status: `working` shows the banner. While Claude waits on a permission prompt or a question, `send.py` types nothing and exits with 9 (as `hc send` does), so an error appears and the comments stay.
 
 There are no animations.
 
@@ -85,14 +85,14 @@ There are no animations.
 - **Reading the conversation:** `hc(["get", terminal, "--json"])` for the label, then `exec("python3", [extract.py, path])`. `extract.py` prints the newest 30 replies and the prompts between them. A reply is an assistant message with text (lines with the same `message.id` are joined; subagents and API errors are skipped). A prompt is what the person typed: tool results, meta lines and lines starting with a tag are skipped, and the `<pasted_content>` wrapper is removed. It exits with 3 when the transcript does not exist.
 - **Rows:** `rowsOf()` turns the conversation into rows, one per prompt and one per block of a reply. `splitBlocks()` splits a reply on blank lines, headings and top-level list items, keeping code fences and tables whole. A comment is stored under its row's key (`<message id>:<block number>`).
 - **Scrolling:** every row is one direct child of the scroll area, which has `track_scroll(ScrollHandle)`; `scroll_to_item(i)` reveals row `i` with the smallest scroll needed. To make consecutive blocks look like one bubble, each block is a slice with the top rounded on the first and the bottom on the last.
-- **Sending:** `hc(["send", terminal, text])`.
+- **Sending:** `exec("python3", [send.py, terminal, text])`. `hc send` holds a message for up to 60 s while the person has unsent text in Claude's input, and `hc()` stops `hc` at 30 s, which cancels the send. Sending from the mod is the person's own action, so `send.py` types through `hc attach` (at the terminal's own size) the way the person's keys arrive: a bracketed paste, then Enter. It takes about 1.5 s.
 - **The view:** `gpui-kit` `View` and `div`; `gpui-base` `v_flex`, `h_flex`, `Textarea`, `TextareaState`, `TextView.markdown` and `ScrollHandle`. Also `theme()`, `terminals()`, `appHome()`, `checking()`, and the command `pane.focus`.
 - **Dependencies:** `python3`, `jq` (the hook) and `hc` on `PATH`. Tested on macOS with Herdr 0.1.18 and Claude Code only.
 
 ## Watch out
 
 - **Sessions need the label.** Only Claude sessions started after the hook is added have it; `/clear` also sets it. There is deliberately no fallback to the newest transcript, which would silently open a different conversation. If `hc` or `jq` is missing, the hook exits quietly and the dialog says the label is missing.
-- **Text in Claude's input box goes along.** `hc send` pastes and presses Enter, so an unfinished draft in the input box is sent with the comments. Clear the box first.
+- **Text in Claude's input box goes along.** Sending pastes after whatever is in the input box and presses Enter, so an unfinished draft there is sent with the comments. Clear the box first.
 - **Don't change the input from inside its own event.** Calling `set_value` on a `TextareaState` inside its `submit` handler left the view stuck in the input. The handler only records what to do; a short timer does it on the next tick.
 - **Only "bring this row into view".** The scroll offset cannot be set from code, so there is no half-page scroll and no centering. `Ctrl+D` moves the selection by a number of blocks instead.
 - **One scroll request per frame.** `scroll_to_item` requests are consumed once after layout, so several of them (the end, then the selection) are queued and sent one per timer tick.
